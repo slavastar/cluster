@@ -1,0 +1,91 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Event {
+  id               String        @id @default(uuid())
+  name             String
+  description      String
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  slug             String        @unique
+  groupSize        Int           @default(4)
+  matchingStrategy String        @default("complementary")
+  status           String        @default("draft") // draft | active | matching | completed
+
+  questions    Question[]
+  participants Participant[]
+  groups       Group[]
+}
+
+model Question {
+  id      String @id @default(uuid())
+  eventId String
+  label   String
+  type    String // text | single_select | multi_select | slider
+  options String @default("[]") // JSON-encoded array for select types
+  weight  Float  @default(1.0)
+  order   Int
+
+  event   Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  answers Answer[]
+
+  @@index([eventId])
+}
+
+model Participant {
+  id        String   @id @default(uuid())
+  eventId   String
+  name      String
+  email     String?
+  avatarUrl String?
+  createdAt DateTime @default(now())
+
+  event        Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  answers      Answer[]
+  groupMembers GroupMember[]
+
+  @@index([eventId])
+}
+
+model Answer {
+  id            String @id @default(uuid())
+  participantId String
+  questionId    String
+  value         String // JSON-encoded
+
+  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  question    Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([participantId])
+  @@index([questionId])
+}
+
+model Group {
+  id        String   @id @default(uuid())
+  eventId   String
+  name      String
+  createdAt DateTime @default(now())
+
+  event   Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  members GroupMember[]
+
+  @@index([eventId])
+}
+
+model GroupMember {
+  id            String @id @default(uuid())
+  groupId       String
+  participantId String
+
+  group       Group       @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@index([groupId])
+  @@index([participantId])
+}
